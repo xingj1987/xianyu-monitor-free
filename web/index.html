@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>闲鱼监控免费版</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a222c; --line:#2a3644; --text:#e6edf3; --muted:#8b98a5; --accent:#ffb020; --good:#3fb950; --bad:#f85149; --blue:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  nav button { background:none; border:none; color:var(--muted); font-size:15px; padding:6px 10px; cursor:pointer; }
+  nav button.active { color:var(--accent); border-bottom:2px solid var(--accent); }
+  main { padding:16px 20px; max-width:1200px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .muted { color:var(--muted); font-size:13px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; border:1px solid var(--line); }
+  .b-good { color:var(--good); border-color:var(--good); }
+  .b-hot { color:var(--accent); border-color:var(--accent); }
+  .b-bad { color:var(--bad); border-color:var(--bad); }
+  button.btn { background:var(--accent); color:#111; border:none; padding:7px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  button.ghost { background:none; color:var(--text); border:1px solid var(--line); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+  button.danger { color:var(--bad); border-color:var(--bad); }
+  input, select, textarea { background:#0d1117; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-size:14px; width:100%; }
+  label { font-size:13px; color:var(--muted); display:block; margin:8px 0 4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:700px){ .grid2{grid-template-columns:1fr;} }
+  .item-flex { display:flex; gap:12px; }
+  .item-flex img { width:84px; height:84px; object-fit:cover; border-radius:8px; background:#0d1117; }
+  .price { color:var(--accent); font-weight:700; font-size:17px; }
+  .empty { text-align:center; padding:36px 16px; color:var(--muted); }
+  .empty .big { font-size:16px; color:var(--text); margin-bottom:8px; }
+  a { color:var(--blue); text-decoration:none; }
+  .hidden { display:none; }
+  .scorebar { height:6px; background:#0d1117; border-radius:3px; overflow:hidden; width:120px; display:inline-block; vertical-align:middle; }
+  .scorebar i { display:block; height:100%; background:var(--good); }
+  .logline { font-size:13px; padding:4px 0; border-bottom:1px dashed var(--line); }
+  #loginBox { max-width:360px; margin:80px auto; }
+</style>
+</head>
+<body>
+<div id="loginBox" class="card hidden">
+  <h2 style="margin-top:0">闲鱼监控免费版 登录</h2>
+  <label>管理员密码</label>
+  <input id="loginPw" type="password" placeholder="安装说明里的管理员密码">
+  <div style="margin-top:12px"><button class="btn" onclick="doLogin()">登录</button></div>
+  <p class="muted" id="loginErr"></p>
+</div>
+
+<div id="appBox" class="hidden">
+<header>
+  <h1>🎮 闲鱼监控免费版</h1>
+  <nav>
+    <button data-tab="tasks" class="active">任务</button>
+    <button data-tab="results">结果</button>
+    <button data-tab="deals">比价榜</button>
+    <button data-tab="dips">抄底榜</button>
+    <button data-tab="ai">AI 供应商</button>
+    <button data-tab="settings">设置</button>
+  </nav>
+  <span style="flex:1"></span>
+  <span class="muted" id="stateBadge"></span>
+  <button class="ghost" onclick="logout()">退出</button>
+</header>
+<main>
+  <!-- 任务 -->
+  <section id="tab-tasks">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:4px 0">监控任务</h2>
+      <div class="row">
+        <button class="ghost" onclick="demoRun()">示例数据演示</button>
+        <button class="btn" onclick="openTaskForm()">＋ 新建任务</button>
+      </div>
+    </div>
+    <p class="muted">模式一「我需要的」：指定关键词盯货，命中好价线加急推送。模式二「自己找最便宜」：品类宽扫，按低于行情幅度排名，只推好价。</p>
+    <div id="taskList"></div>
+    <div id="taskForm" class="card hidden"></div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="tab-results" class="hidden">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:4px 0">判定结果</h2>
+      <div class="row">
+        <select id="resVerdict" onchange="loadResults()" style="width:auto">
+          <option value="">全部</option><option value="recommend">只看推荐</option><option value="reject">只看否决</option>
+        </select>
+        <button class="ghost" onclick="loadResults()">刷新</button>
+      </div>
+    </div>
+    <div id="resultList"></div>
+  </section>
+
+  <!-- 比价榜 -->
+  <section id="tab-deals" class="hidden">
+    <h2 style="margin:4px 0">全网最便宜（按低于行情幅度排名）</h2>
+    <p class="muted">行情来自本机价格历史库（近 30 天同型号观测价中位数）。样本越积累，排名越准。</p>
+    <div id="dealList"></div>
+  </section>
+
+  <!-- 抄底榜 -->
+  <section id="tab-dips" class="hidden">
+    <h2 style="margin:4px 0">持续下跌可抄底</h2>
+    <p class="muted">末 3 次观测价严格递减、累计跌幅 ≥10% 的商品。</p>
+    <div id="dipList"></div>
+  </section>
+
+  <!-- AI -->
+  <section id="tab-ai" class="hidden">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:4px 0">AI 供应商（自选额度看图判）</h2>
+      <button class="btn" onclick="openProviderForm()">＋ 添加供应商</button>
+    </div>
+    <p class="muted">OpenAI 兼容接口均可。AI 看商品图+描述+卖家信息出结构化结论；超额或报错自动降级规则模式，不中断监控。不填 key 时纯规则模式照常工作。</p>
+    <div id="providerList"></div>
+    <div id="providerForm" class="card hidden"></div>
+    <h3>今日用量</h3>
+    <div id="usageList"></div>
+  </section>
+
+  <!-- 设置 -->
+  <section id="tab-settings" class="hidden">
+    <h2 style="margin:4px 0">设置</h2>
+    <div class="card">
+      <h3 style="margin-top:0">闲鱼登录态</h3>
+      <p class="muted">用随包的 Chrome 扩展在闲鱼页面导出登录态，把导出的 JSON 文件内容粘贴到下面导入。登录态只存本机。</p>
+      <p id="stateInfo" class="muted"></p>
+      <textarea id="stateText" rows="4" placeholder='粘贴 xianyu_state.json 的全部内容（形如 {"cookies": [...]})'></textarea>
+      <div style="margin-top:8px"><button class="btn" onclick="importState()">导入登录态</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">通知渠道</h3>
+      <label>PushPlus Token（微信推送，pushplus.plus 免费获取）</label>
+      <input id="setPushplus" placeholder="留空则不发微信推送">
+      <label>Bark 地址（iPhone，形如 https://api.day.app/你的key）</label>
+      <input id="setBark" placeholder="留空则不发 Bark">
+      <div class="row" style="margin-top:10px">
+        <button class="btn" onclick="saveSettings()">保存</button>
+        <button class="ghost" onclick="testNotify()">发送测试通知</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">全局黑名单（爬取期拦截）</h3>
+      <label>卖家黑名单（每行一个卖家昵称）</label>
+      <textarea id="setSellerBl" rows="3" placeholder="每行一个卖家昵称"></textarea>
+      <label>词黑名单（每行一个词；re: 开头为正则）</label>
+      <textarea id="setTermBl" rows="3" placeholder="如：进水&#10;re:维修|翻新"></textarea>
+      <div style="margin-top:8px"><button class="btn" onclick="saveSettings()">保存黑名单</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">管理员密码</h3>
+      <label>新密码（至少 6 位）</label>
+      <input id="newPw" type="password">
+      <div style="margin-top:8px"><button class="ghost" onclick="changePw()">修改密码</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">运行日志</h3>
+      <div id="logList"></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+let token = localStorage.getItem('xmp_token') || '';
+let providers = [];
+let editingTask = null, editingProvider = null;
+
+async function api(path, opts={}) {
+  const r = await fetch(path, {headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, ...opts});
+  if (r.status === 401) { showLogin(); throw new Error('未登录'); }
+  const data = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.detail || ('HTTP '+r.status));
+  return data;
+}
+function showLogin(){ document.getElementById('loginBox').classList.remove('hidden'); document.getElementById('appBox').classList.add('hidden'); }
+function showApp(){ document.getElementById('loginBox').classList.add('hidden'); document.getElementById('appBox').classList.remove('hidden'); }
+async function doLogin(){
+  try {
+    const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password:document.getElementById('loginPw').value})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail||'登录失败');
+    token = d.token; localStorage.setItem('xmp_token', token); showApp(); refreshAll();
+  } catch(e){ document.getElementById('loginErr').textContent = e.message; }
+}
+function logout(){ token=''; localStorage.removeItem('xmp_token'); showLogin(); }
+function esc(s){ return String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function arr(x){ try { return JSON.parse(x||'[]'); } catch(e){ return []; } }
+function obj(x){ try { return JSON.parse(x||'{}'); } catch(e){ return {}; } }
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  ['tasks','results','deals','dips','ai','settings'].forEach(t=>document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
+  refreshAll();
+});
+
+async function refreshAll(){
+  try {
+    providers = await api('/api/providers');
+    const s = await api('/api/settings');
+    document.getElementById('stateBadge').textContent = s.state.exists ? '登录态已导入' : '未导入登录态';
+    document.getElementById('stateInfo').textContent = s.state.exists ? `已导入（${s.state.cookies||0} 个 cookie）` : '尚未导入：导入前任务无法真实抓取，可先用「示例数据演示」看效果。';
+    loadTasks(); loadResults(); loadDeals(); loadDips(); loadProviders(); loadUsage(); loadLogs();
+    document.getElementById('setPushplus').value = s.pushplus_token||'';
+    document.getElementById('setBark').value = s.bark_url||'';
+    document.getElementById('setSellerBl').value = s.seller_blacklist||'';
+    document.getElementById('setTermBl').value = s.term_blacklist||'';
+  } catch(e){}
+}
+
+async function loadTasks(){
+  const tasks = await api('/api/tasks');
+  const el = document.getElementById('taskList');
+  if (!tasks.length) {
+    el.innerHTML = `<div class="card empty"><div class="big">还没有监控任务</div>
+      点「＋ 新建任务」建第一个。比如盯一台二手相机：关键词填「EOS R6」，价格带 1500–2400，好价线 2400，
+      规则写 +r6、-进水、-维修、*快门。建好后先导入登录态（设置页），任务会按间隔自动跑。</div>`;
+    return;
+  }
+  el.innerHTML = tasks.map(t=>`<div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>${esc(t.name)}</b>
+        <span class="badge">${t.mode==='scan'?'宽扫比价':'指定盯货'}</span>
+        <span class="badge">${t.decision_mode==='ai'?'AI 判定':'规则判定'}</span>
+        <span class="badge ${t.state==='active'?'b-good':'b-bad'}">${{active:'运行中',cooldown:'风控冷却',paused:'已暂停'}[t.state]||t.state}</span>
+        ${t.enabled?'':'<span class="badge">已停用</span>'}
+      </div>
+      <div class="row">
+        <button class="ghost" onclick="runTask(${t.id})">立即运行</button>
+        <button class="ghost" onclick="editTask(${t.id})">编辑</button>
+        ${t.state!=='active'?`<button class="ghost" onclick="resumeTask(${t.id})">恢复</button>`:''}
+        <button class="ghost danger" onclick="delTask(${t.id})">删除</button>
+      </div>
+    </div>
+    <div class="muted">关键词 ${esc(t.keyword)}｜品类 ${esc(t.category||'—')}｜价格 ¥${t.min_price}–¥${t.max_price}｜好价线 ¥${t.bargain_line||'—'}｜间隔 ${t.interval_min} 分钟｜上次运行 ${esc(t.last_run_at||'未运行')}</div>
+  </div>`).join('');
+}
+
+function taskFormHtml(t={}){
+  const provOpts = ['<option value="">默认供应商</option>'].concat(providers.map(p=>`<option value="${p.id}" ${t.provider_id==p.id?'selected':''}>${esc(p.name)}</option>`)).join('');
+  return `<h3 style="margin-top:0">${t.id?'编辑任务':'新建任务'}</h3>
+  <div class="grid2">
+    <div><label>任务名</label><input id="tf_name" value="${esc(t.name||'')}" placeholder="如：EOS R6 捡漏"></div>
+    <div><label>模式</label><select id="tf_mode"><option value="watch" ${t.mode!=='scan'?'selected':''}>模式一：指定盯货</option><option value="scan" ${t.mode==='scan'?'selected':''}>模式二：品类宽扫比价</option></select></div>
+    <div><label>搜索关键词</label><input id="tf_keyword" value="${esc(t.keyword||'')}" placeholder="如：EOS R6"></div>
+    <div><label>品类（行情归组用）</label><input id="tf_category" value="${esc(t.category||'')}" placeholder="如：相机 / 手机 / 镜头（自己填）"></div>
+    <div><label>价格下限（防骗）</label><input id="tf_min" type="number" value="${t.min_price??1500}"></div>
+    <div><label>价格上限（预算）</label><input id="tf_max" type="number" value="${t.max_price??2400}"></div>
+    <div><label>好价线（≤此价加急推送）</label><input id="tf_bargain" type="number" value="${t.bargain_line??2400}"></div>
+    <div><label>低于行情阈值 %（宽扫好价标准）</label><input id="tf_deal" type="number" value="${t.deal_threshold_pct??15}"></div>
+  </div>
+  <label>判定规则（每行一条：+必备词、(任一|任一)、-排除词、*好信号词）</label>
+  <textarea id="tf_rules" rows="5" placeholder="+r6&#10;-进水&#10;-维修&#10;*快门&#10;*验货宝">${esc(t.rules_text||'')}</textarea>
+  <div class="grid2">
+    <div><label>必备标签（逗号分隔，如 验货宝）</label><input id="tf_tags" value="${esc(t.require_tags||'')}"></div>
+    <div><label>任务黑名单（每行一个词；seller:昵称 拦卖家）</label><textarea id="tf_blacklist" rows="2">${esc(t.blacklist_text||'')}</textarea></div>
+    <div><label>判定模式</label><select id="tf_decision"><option value="rules" ${t.decision_mode!=='ai'?'selected':''}>规则（免费）</option><option value="ai" ${t.decision_mode==='ai'?'selected':''}>AI 看图判定</option></select></div>
+    <div><label>AI 供应商</label><select id="tf_provider">${provOpts}</select></div>
+    <div><label>任务每日 AI 调用上限</label><input id="tf_ailimit" type="number" value="${t.ai_daily_limit??200}"></div>
+    <div><label>运行间隔（分钟）</label><input id="tf_interval" type="number" value="${t.interval_min??120}"></div>
+    <div><label>最多翻页</label><input id="tf_pages" type="number" value="${t.max_pages??2}"></div>
+    <div><label>排序</label><select id="tf_sort"><option value="latest" ${t.sort_mode!=='comprehensive'?'selected':''}>最新发布</option><option value="comprehensive" ${t.sort_mode==='comprehensive'?'selected':''}>综合（抓降价老商品）</option></select></div>
+    <div><label>只看个人闲置</label><select id="tf_personal"><option value="1" ${t.personal_only!==0?'selected':''}>是</option><option value="0" ${t.personal_only===0?'selected':''}>否</option></select></div>
+    <div><label>芝麻信用门槛（0=不限）</label><input id="tf_credit" type="number" value="${t.min_credit??0}"></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" onclick="saveTask()">保存任务</button>
+    <button class="ghost" onclick="document.getElementById('taskForm').classList.add('hidden')">取消</button>
+  </div>`;
+}
+function openTaskForm(){ editingTask=null; const f=document.getElementById('taskForm'); f.innerHTML=taskFormHtml(); f.classList.remove('hidden'); f.scrollIntoView(); }
+async function editTask(id){ const tasks=await api('/api/tasks'); editingTask=tasks.find(t=>t.id===id); const f=document.getElementById('taskForm'); f.innerHTML=taskFormHtml(editingTask); f.classList.remove('hidden'); f.scrollIntoView(); }
+async function saveTask(){
+  const g=id=>document.getElementById(id).value;
+  const body={name:g('tf_name'),mode:g('tf_mode'),keyword:g('tf_keyword'),category:g('tf_category'),
+    min_price:+g('tf_min'),max_price:+g('tf_max'),bargain_line:+g('tf_bargain'),deal_threshold_pct:+g('tf_deal'),
+    rules_text:g('tf_rules'),require_tags:g('tf_tags'),blacklist_text:g('tf_blacklist'),
+    decision_mode:g('tf_decision'),provider_id:g('tf_provider')?+g('tf_provider'):null,
+    ai_daily_limit:+g('tf_ailimit'),interval_min:+g('tf_interval'),max_pages:+g('tf_pages'),
+    sort_mode:g('tf_sort'),personal_only:+g('tf_personal'),min_credit:+g('tf_credit'),enabled:1,offset_min:0};
+  if (editingTask) await api('/api/tasks/'+editingTask.id,{method:'PUT',body:JSON.stringify(body)});
+  else await api('/api/tasks',{method:'POST',body:JSON.stringify(body)});
+  document.getElementById('taskForm').classList.add('hidden'); loadTasks();
+}
+async function delTask(id){ if(confirm('删除这个任务？')){ await api('/api/tasks/'+id,{method:'DELETE'}); loadTasks(); } }
+async function runTask(id){ alert('任务已开始运行，稍后看结果与日志。'); await api('/api/tasks/'+id+'/run',{method:'POST'}); refreshAll(); }
+async function resumeTask(id){ await api('/api/tasks/'+id+'/resume',{method:'POST'}); loadTasks(); }
+async function demoRun(){ const r=await api('/api/demo/run',{method:'POST'}); alert('示例演示完成：'+JSON.stringify(r.stats)); refreshAll(); }
+
+function scoreHtml(r){
+  const sub = obj(r.subscores_json);
+  const subText = Object.entries(sub).map(([k,v])=>`${k} ${v}`).join('｜');
+  return `<span class="scorebar"><i style="width:${Math.min(100,r.score)}%"></i></span> <b>${r.score}</b> 分 <span class="badge ${r.level==='强推'?'b-hot':r.level==='可入'?'b-good':''}">${esc(r.level||'')}</span>
+  ${subText?`<div class="muted">${esc(subText)}</div>`:''}`;
+}
+function itemCard(r, extra=''){
+  const reasons = arr(r.reasons_json), risks = arr(r.risks_json);
+  const ai = r.ai_verdict_json ? obj(r.ai_verdict_json) : null;
+  return `<div class="card"><div class="item-flex">
+    ${r.image_url?`<img src="${esc(r.image_url)}" onerror="this.style.display='none'">`:''}
+    <div style="flex:1">
+      <div><a href="${esc(r.link)}" target="_blank">${esc(r.title)}</a></div>
+      <div><span class="price">¥${r.price}</span>
+        ${r.deal_pct!=null?`<span class="badge b-hot">低于行情 ${r.deal_pct}%</span>`:''}
+        <span class="badge">${esc(r.task_name||r.category||'')}</span>
+        <span class="badge">${r.judge_mode==='ai'?'AI 判定'+(r.vision?'（看图）':'（纯文本）'):r.judge_mode==='rules_degraded'?'规则判定（AI 降级）':'规则判定'}</span>
+        ${extra}</div>
+      ${scoreHtml(r)}
+      <div class="muted">卖家 ${esc(r.seller_name||'')}（信用 ${r.seller_credit||'未知'}）｜${esc(r.created_at||'')}</div>
+      ${reasons.length?`<div class="muted">理由：${esc(reasons.join('；'))}</div>`:''}
+      ${risks.length?`<div style="color:var(--bad);font-size:13px">风险：${esc(risks.join('；'))}</div>`:''}
+      ${r.degrade_reason?`<div class="muted">降级原因：${esc(r.degrade_reason)}</div>`:''}
+      ${ai?`<div class="muted">AI 置信度 ${(ai.confidence*100).toFixed(0)}%${ai.seller_notes?'｜'+esc(ai.seller_notes):''}</div>`:''}
+      <div class="row" style="margin-top:6px">
+        <button class="ghost" onclick="feedback(${r.id},'correct')">判对了</button>
+        <button class="ghost" onclick="feedback(${r.id},'wrong')">判错了</button>
+        ${r.user_feedback?`<span class="badge">已标：${r.user_feedback==='correct'?'判对了':'判错了'}</span>`:''}
+      </div>
+    </div></div></div>`;
+}
+async function loadResults(){
+  const v = document.getElementById('resVerdict').value;
+  const rows = await api('/api/results?limit=60'+(v?('&verdict='+v):''));
+  document.getElementById('resultList').innerHTML = rows.length ? rows.map(r=>itemCard(r)).join('') :
+    '<div class="card empty"><div class="big">暂无结果</div>建好任务并导入登录态后，任务运行结果会出现在这里。也可以先点任务页的「示例数据演示」。</div>';
+}
+async function feedback(id, fb){ await api('/api/results/'+id+'/feedback',{method:'POST',body:JSON.stringify({feedback:fb})}); loadResults(); }
+
+async function loadDeals(){
+  const rows = await api('/api/deals');
+  document.getElementById('dealList').innerHTML = rows.length ? rows.map(r=>itemCard(r)).join('') :
+    '<div class="card empty"><div class="big">比价榜还是空的</div>价格历史积累到每型号 5 个样本后，这里会按低于行情幅度排名。宽扫任务跑几轮后就有数据。</div>';
+}
+async function loadDips(){
+  const rows = await api('/api/dips');
+  document.getElementById('dipList').innerHTML = rows.length ? rows.map(d=>`<div class="card"><div class="item-flex">
+    ${d.image_url?`<img src="${esc(d.image_url)}" onerror="this.style.display='none'">`:''}
+    <div><a href="${esc(d.link)}" target="_blank">${esc(d.title)}</a>
+    <div><span class="price">¥${d.to_price}</span> <span class="badge b-hot">连跌 ${d.drop_pct}%</span>
+    <span class="muted">¥${d.from_price} → ¥${d.to_price}（${d.series.join(' → ')}）</span></div></div></div></div>`).join('') :
+    '<div class="card empty"><div class="big">暂无持续下跌的商品</div>同一商品被多次观测且连跌 ≥10% 时会出现在这里。</div>';
+}
+
+function loadProviders(){
+  const el = document.getElementById('providerList');
+  if (!providers.length) {
+    el.innerHTML = `<div class="card empty"><div class="big">还没有 AI 供应商</div>
+      点「＋ 添加供应商」填一个 OpenAI 兼容接口即可（名称、接口地址、API key、模型名）。
+      比如接口地址填 https://api.qnaigc.com/v1、模型填 qiniu/conatus-free。
+      不填也没关系，规则模式照常工作。</div>`;
+    return;
+  }
+  el.innerHTML = providers.map(p=>`<div class="card"><div class="row" style="justify-content:space-between">
+    <div><b>${esc(p.name)}</b> ${p.is_default?'<span class="badge b-good">默认</span>':''} ${p.enabled?'':'<span class="badge">已停用</span>'}
+    <div class="muted">${esc(p.base_url)}｜模型 ${esc(p.model)}｜key ${esc(p.api_key||'未填')}｜日限额 token ${p.daily_token_limit||'不限'} / 调用 ${p.daily_call_limit||'不限'}</div></div>
+    <div class="row"><button class="ghost" onclick="editProvider(${p.id})">编辑</button>
+    <button class="ghost danger" onclick="delProvider(${p.id})">删除</button></div></div></div>`).join('');
+}
+function providerFormHtml(p={}){
+  return `<h3 style="margin-top:0">${p.id?'编辑供应商':'添加供应商'}</h3>
+  <div class="grid2">
+    <div><label>名称</label><input id="pf_name" value="${esc(p.name||'')}" placeholder="如：七牛免费额度"></div>
+    <div><label>接口地址 base_url</label><input id="pf_base" value="${esc(p.base_url||'')}" placeholder="如 https://api.qnaigc.com/v1"></div>
+    <div><label>API key（只存本机）</label><input id="pf_key" type="password" placeholder="${p.has_key?'已设置，留空不修改':'粘贴你的 API key'}"></div>
+    <div><label>模型名（看图需多模态模型）</label><input id="pf_model" value="${esc(p.model||'')}" placeholder="如 qiniu/conatus-free"></div>
+    <div><label>每日 token 上限（0=不限）</label><input id="pf_tlimit" type="number" value="${p.daily_token_limit??0}"></div>
+    <div><label>每日调用上限（0=不限）</label><input id="pf_climit" type="number" value="${p.daily_call_limit??0}"></div>
+    <div><label>设为默认</label><select id="pf_default"><option value="0">否</option><option value="1" ${p.is_default?'selected':''}>是</option></select></div>
+    <div><label>启用</label><select id="pf_enabled"><option value="1" ${p.enabled!==0?'selected':''}>是</option><option value="0" ${p.enabled===0?'selected':''}>否</option></select></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="btn" onclick="saveProvider()">保存供应商</button>
+  <button class="ghost" onclick="document.getElementById('providerForm').classList.add('hidden')">取消</button></div>`;
+}
+function openProviderForm(){ editingProvider=null; const f=document.getElementById('providerForm'); f.innerHTML=providerFormHtml(); f.classList.remove('hidden'); }
+function editProvider(id){ editingProvider=providers.find(p=>p.id===id); const f=document.getElementById('providerForm'); f.innerHTML=providerFormHtml(editingProvider); f.classList.remove('hidden'); }
+async function saveProvider(){
+  const g=id=>document.getElementById(id).value;
+  const body={name:g('pf_name'),base_url:g('pf_base'),api_key:g('pf_key'),model:g('pf_model'),
+    daily_token_limit:+g('pf_tlimit'),daily_call_limit:+g('pf_climit'),is_default:+g('pf_default'),enabled:+g('pf_enabled')};
+  if (editingProvider) await api('/api/providers/'+editingProvider.id,{method:'PUT',body:JSON.stringify(body)});
+  else await api('/api/providers',{method:'POST',body:JSON.stringify(body)});
+  document.getElementById('providerForm').classList.add('hidden'); refreshAll();
+}
+async function delProvider(id){ if(confirm('删除这个供应商？')){ await api('/api/providers/'+id,{method:'DELETE'}); refreshAll(); } }
+async function loadUsage(){
+  const rows = await api('/api/usage');
+  document.getElementById('usageList').innerHTML = rows.length ? rows.map(u=>`<div class="card">
+    <b>${esc(u.name)}</b> <span class="muted">${esc(u.model)}</span>
+    <div class="muted">今日调用 ${u.calls}${u.daily_call_limit?(' / '+u.daily_call_limit):''}｜token ${u.tokens}${u.daily_token_limit?(' / '+u.daily_token_limit):''}</div></div>`).join('') :
+    '<div class="card muted">添加供应商后这里显示今日用量。</div>';
+}
+
+async function saveSettings(){
+  await api('/api/settings',{method:'POST',body:JSON.stringify({
+    pushplus_token:document.getElementById('setPushplus').value,
+    bark_url:document.getElementById('setBark').value,
+    seller_blacklist:document.getElementById('setSellerBl').value,
+    term_blacklist:document.getElementById('setTermBl').value})});
+  alert('已保存');
+}
+async function testNotify(){ const r=await api('/api/settings/test-notify',{method:'POST'}); alert(r.ok?'测试通知已发送':'发送失败：请检查通知配置'); }
+async function importState(){
+  try { await api('/api/state',{method:'POST',body:JSON.stringify({content:document.getElementById('stateText').value})}); alert('登录态导入成功'); refreshAll(); }
+  catch(e){ alert(e.message); }
+}
+async function changePw(){
+  const r = await api('/api/settings/password',{method:'POST',body:JSON.stringify({password:document.getElementById('newPw').value})});
+  token = r.token; localStorage.setItem('xmp_token', token); alert('密码已修改');
+}
+async function loadLogs(){
+  const rows = await api('/api/logs?limit=50');
+  document.getElementById('logList').innerHTML = rows.map(l=>`<div class="logline">[${esc(l.created_at)}] ${l.level==='error'?'<span style="color:var(--bad)">':''}${esc(l.message)}${l.level==='error'?'</span>':''}</div>`).join('') || '<div class="muted">暂无日志</div>';
+}
+
+if (token) { showApp(); refreshAll(); } else showLogin();
+</script>
+</body>
+</html>
